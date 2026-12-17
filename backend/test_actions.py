@@ -1,4 +1,4 @@
-from bundles import claim_bundle, update_request, reassign_bundle
+from bundles import claim_bundle, update_request, reassign_bundle, mark_delivered
 
 
 def seed(bundles, requests):
@@ -38,3 +38,13 @@ def test_redirect_to_missing_request(tables):
     claim_bundle(bundles, "b1", "Asha", "r1")
     result = reassign_bundle(requests, bundles, "b1", "Asha", "zzz")
     assert result["error"] == "request_not_found"
+
+
+def test_deliver_once_by_owner_only(tables):
+    bundles, requests = tables
+    seed(bundles, requests)
+    claim_bundle(bundles, "b1", "Asha", "r1")
+    assert mark_delivered(bundles, "b1", "Ravi")["error"] == "not_yours"
+    assert mark_delivered(bundles, "b1", "Asha")["ok"] is True
+    assert get(bundles, "b1")["status"] == "delivered"
+    assert mark_delivered(bundles, "b1", "Asha")["error"] == "not_claimed"

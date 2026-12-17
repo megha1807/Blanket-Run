@@ -91,3 +91,24 @@ def reassign_bundle(requests_table, bundles_table, bundle_id, volunteer, new_req
         if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
             raise
         return {"ok": False, "error": _why_failed(bundles_table, bundle_id)}
+
+
+def mark_delivered(bundles_table, bundle_id, volunteer):
+    try:
+        bundles_table.update_item(
+            Key={"bundleId": bundle_id},
+            UpdateExpression="SET #s = :delivered, needsReview = :f",
+            ConditionExpression="#s = :claimed AND claimedBy = :v",
+            ExpressionAttributeNames={"#s": "status"},
+            ExpressionAttributeValues={
+                ":delivered": "delivered",
+                ":claimed": "claimed",
+                ":v": volunteer,
+                ":f": False,
+            },
+        )
+        return {"ok": True}
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+        return {"ok": False, "error": _why_failed(bundles_table, bundle_id)}
