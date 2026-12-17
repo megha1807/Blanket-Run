@@ -59,3 +59,35 @@ def update_request(requests_table, bundles_table, request_id, new_quantity):
             if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
                 raise
     return {"ok": True, "flagged": flagged}
+
+
+def _why_failed(bundles_table, bundle_id):
+    item = bundles_table.get_item(Key={"bundleId": bundle_id}).get("Item")
+    if item is None:
+        return "not_found"
+    if item["status"] != "claimed":
+        return "not_claimed"
+    return "not_yours"
+
+
+def reassign_bundle(requests_table, bundles_table, bundle_id, volunteer, new_request_id):
+    if "Item" not in requests_table.get_item(Key={"requestId": new_request_id}):
+        return {"ok": False, "error": "request_not_found"}
+    try:
+        bundles_table.update_item(
+            Key={"bundleId": bundle_id},
+            UpdateExpression="SET requestId = :r, needsReview = :f",
+            ConditionExpression="#s = :claimed AND claimedBy = :v",
+            ExpressionAttributeNames={"#s": "status"},
+            ExpressionAttributeValues={
+                ":r": new_request_id,
+                ":f": False,
+                ":claimed": "claimed",
+                ":v": volunteer,
+            },
+        )
+        return {"ok": True}
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+        return {"ok": False, "error": _why_failed(bundles_table, bundle_id)}
