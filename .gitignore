@@ -1,0 +1,6 @@
+.env
+*.pem
+.aws/
+__pycache__/
+node_modules/
+.venv/
