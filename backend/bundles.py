@@ -112,3 +112,81 @@ def mark_delivered(bundles_table, bundle_id, volunteer):
         if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
             raise
         return {"ok": False, "error": _why_failed(bundles_table, bundle_id)}
+
+
+def _scan_all(table):
+    resp = table.scan()
+    items = resp["Items"]
+    while "LastEvaluatedKey" in resp:
+        resp = table.scan(ExclusiveStartKey=resp["LastEvaluatedKey"])
+        items += resp["Items"]
+    return items
+
+
+def get_overview(bundles_table, requests_table):
+    bundles = _scan_all(bundles_table)
+    requests = _scan_all(requests_table)
+    shelter_name = {r["requestId"]: r.get("shelterName") for r in requests}
+
+    # covered = quantity in bundles claimed OR delivered for each request
+    covered = {}
+    for b in bundles:
+        if b["status"] in ("claimed", "delivered") and b.get("requestId"):
+            covered[b["requestId"]] = covered.get(b["requestId"], 0) + int(b["quantity"])
+
+    request_view = []
+    for r in requests:
+        needed = int(r["quantityNeeded"])
+        got = covered.get(r["requestId"], 0)
+        request_view.append({
+            "requestId": r["requestId"],
+            "shelterName": r.get("shelterName"),
+            "area": r.get("area"),
+            "itemType": r.get("itemType"),
+            "quantityNeeded": needed,
+            "covered": got,
+            "remaining": max(0, needed - got),
+            "surplus": max(0, got - needed),
+        })
+
+    points = {}
+    for b in bundles:
+        name = b.get("collectionPoint", "Unknown")
+        p = points.setdefault(
+            name, {"name": name, "area": b.get("area"), "stock": {}, "bundles": []}
+        )
+        if b["status"] != "available":
+            continue
+        item, qty = b["itemType"], int(b["quantity"])
+        p["stock"][item] = p["stock"].get(item, 0) + qty
+        p["bundles"].append({
+            "bundleId": b["bundleId"],
+            "itemType": item,
+            "quantity": qty,
+            "suggestedRequestIds": [
+                v["requestId"] for v in request_view
+                if v["area"] == b.get("area") and v["itemType"] == item and v["remaining"] > 0
+            ],
+        })
+
+    claims = [
+        {
+            "bundleId": b["bundleId"],
+            "collectionPoint": b.get("collectionPoint"),
+            "itemType": b.get("itemType"),
+            "quantity": int(b["quantity"]),
+            "claimedBy": b.get("claimedBy"),
+            "requestId": b.get("requestId"),
+            "shelterName": shelter_name.get(b.get("requestId")),
+            "status": b["status"],
+            "needsReview": bool(b.get("needsReview", False)),
+        }
+        for b in sorted(bundles, key=lambda x: x["bundleId"])
+        if b["status"] in ("claimed", "delivered")
+    ]
+
+    return {
+        "collectionPoints": sorted(points.values(), key=lambda p: p["name"]),
+        "requests": sorted(request_view, key=lambda r: r["requestId"]),
+        "claims": claims,
+    }
