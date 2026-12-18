@@ -26,7 +26,7 @@ ERROR_STATUS = {
 def get_tables():
     db = boto3.resource(
         "dynamodb",
-        region_name=os.environ.get("AWS_REGION", "ap-south-1"),
+        region_name=os.environ.get("TABLE_REGION", "ap-south-1"),
         endpoint_url=os.environ.get("DYNAMODB_ENDPOINT") or None,
     )
     return (db.Table(os.environ.get("BUNDLES_TABLE", "Bundles")),
