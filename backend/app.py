@@ -4,8 +4,8 @@ import os
 import boto3
 from botocore.exceptions import ClientError
 
-from bundles import (claim_bundle, get_overview, mark_delivered,
-                     reassign_bundle, update_request)
+from bundles import (add_bundle, add_request, claim_bundle, get_overview,
+                     mark_delivered, reassign_bundle, update_request)
 
 HEADERS = {
     "Content-Type": "application/json",
@@ -106,5 +106,15 @@ def handler(event, context=None):
             if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
                 return respond(404, {"ok": False, "error": "request_not_found"})
             raise
+
+    if path == "/bundle/add":
+        return from_result(add_bundle(
+            bundles, data.get("collectionPoint"), data.get("area"),
+            data.get("itemType"), data.get("quantity")))
+
+    if path == "/request/add":
+        return from_result(add_request(
+            requests, data.get("shelterName"), data.get("area"),
+            data.get("itemType"), data.get("quantity")))
 
     return respond(404, {"ok": False, "error": "not_found"})
