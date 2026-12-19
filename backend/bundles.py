@@ -47,6 +47,22 @@ def add_bundle(bundles_table, collection_point, area, item_type, quantity):
     return {"ok": True, "bundleId": bundle_id}
 
 
+def add_request(requests_table, shelter_name, area, item_type, quantity):
+    name = _clean_name(shelter_name)
+    if name is None:
+        return {"ok": False, "error": "invalid_name"}
+    problem = _check(area, item_type, quantity)
+    if problem:
+        return {"ok": False, "error": problem}
+    request_id = "r-" + uuid.uuid4().hex[:8]
+    requests_table.put_item(
+        Item={"requestId": request_id, "shelterName": name, "area": area,
+              "itemType": item_type, "quantityNeeded": quantity, "updatedAt": now_iso()},
+        ConditionExpression="attribute_not_exists(requestId)",
+    )
+    return {"ok": True, "requestId": request_id}
+
+
 def claim_bundle(bundles_table, bundle_id, volunteer, request_id):
     try:
         bundles_table.update_item(

@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from bundles import add_bundle, get_overview
+from bundles import add_bundle, add_request, get_overview
 from seed import seed
 
 
@@ -32,3 +32,25 @@ def test_add_bundle_rejects_bad_input(tables, name, area, item, qty, error):
     bundles, _ = tables
     assert add_bundle(bundles, name, area, item, qty) == {"ok": False, "error": error}
     assert bundles.scan()["Items"] == []
+
+
+@pytest.mark.parametrize("name,area,item,qty,error", [
+    ("", "Paota", "blankets", 5, "invalid_name"),
+    ("Shelter", "Paota", "pen", 5, "invalid_item"),
+    ("Shelter", "Mars", "blankets", 5, "invalid_area"),
+    ("Shelter", "Paota", "blankets", 0, "invalid_quantity"),
+    ("Shelter", "Paota", "blankets", True, "invalid_quantity"),
+])
+def test_add_request_rejects_bad_input(tables, name, area, item, qty, error):
+    _, requests = tables
+    assert add_request(requests, name, area, item, qty) == {"ok": False, "error": error}
+    assert requests.scan()["Items"] == []
+
+
+def test_new_request_gets_nearby_suggestions(tables):
+    bundles, requests = tables
+    seed(bundles, requests)
+    new_id = add_request(requests, "Paota Hostel", "Paota", "blankets", 10)["requestId"]
+    ov = get_overview(bundles, requests)
+    b04 = next(b for p in ov["collectionPoints"] for b in p["bundles"] if b["bundleId"] == "b04")
+    assert new_id in b04["suggestedRequestIds"]
