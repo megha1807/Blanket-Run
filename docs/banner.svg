@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 120" width="480" height="120" role="img" aria-label="A sweater, a muffler, a blanket and a jacket">
+  <rect x="6" y="6" width="108" height="108" rx="22" fill="#efe8f7" stroke="#eadfd2" stroke-width="1.5"/>
+  <g transform="translate(20, 20) scale(1.25)">
+    <path d="M24 9h16l5 5 13 8-4 14-8-3v22H22V33l-8 3-4-14 13-8z" fill="#6d4c9f"/>
+    <path d="M26 9c2 6 10 6 12 0" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="3"/>
+    <rect x="22" y="40" width="20" height="4" fill="#fff" fill-opacity=".45"/>
+    <rect x="22" y="48" width="20" height="4" fill="#fff" fill-opacity=".45"/>
+  </g>
+
+  <rect x="126" y="6" width="108" height="108" rx="22" fill="#fdf3dc" stroke="#eadfd2" stroke-width="1.5"/>
+  <g transform="translate(140, 20) scale(1.25)">
+    <ellipse cx="32" cy="22" rx="20" ry="9" fill="none" stroke="#c98a1b" stroke-width="9"/>
+    <rect x="34" y="28" width="13" height="26" rx="3" fill="#c98a1b"/>
+    <rect x="34" y="36" width="13" height="4" fill="#fff" fill-opacity=".55"/>
+    <rect x="34" y="45" width="13" height="4" fill="#fff" fill-opacity=".55"/>
+    <path d="M37 54v6M41 54v6M45 54v6" stroke="#c98a1b" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+
+  <rect x="246" y="6" width="108" height="108" rx="22" fill="#fdece7" stroke="#eadfd2" stroke-width="1.5"/>
+  <g transform="translate(260, 20) scale(1.25)">
+    <rect x="6" y="14" width="52" height="36" rx="5" fill="#b8432f"/>
+    <rect x="6" y="24" width="52" height="5" fill="#fff" fill-opacity=".55"/>
+    <rect x="6" y="35" width="52" height="5" fill="#fff" fill-opacity=".55"/>
+    <path d="M10 50v7M18 50v7M26 50v7M34 50v7M42 50v7M50 50v7" stroke="#b8432f" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <rect x="366" y="6" width="108" height="108" rx="22" fill="#e6f3f4" stroke="#eadfd2" stroke-width="1.5"/>
+  <g transform="translate(380, 20) scale(1.25)">
+    <path d="M23 8l9 8 9-8 16 11-4 15-7-2v24H22V32l-7 2-4-15z" fill="#1f6f78"/>
+    <path d="M32 16v40" stroke="#fff" stroke-opacity=".7" stroke-width="2"/>
+    <rect x="24" y="42" width="6" height="8" rx="2" fill="#fff" fill-opacity=".45"/>
+    <rect x="34" y="42" width="6" height="8" rx="2" fill="#fff" fill-opacity=".45"/>
+  </g>
+</svg>
