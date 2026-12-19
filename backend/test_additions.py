@@ -54,3 +54,9 @@ def test_new_request_gets_nearby_suggestions(tables):
     ov = get_overview(bundles, requests)
     b04 = next(b for p in ov["collectionPoints"] for b in p["bundles"] if b["bundleId"] == "b04")
     assert new_id in b04["suggestedRequestIds"]
+
+
+def test_overview_lists_form_options(tables):
+    bundles, requests = tables
+    ov = get_overview(bundles, requests)
+    assert "Paota" in ov["options"]["areas"] and "blankets" in ov["options"]["items"]

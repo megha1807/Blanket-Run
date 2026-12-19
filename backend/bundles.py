@@ -244,4 +244,5 @@ def get_overview(bundles_table, requests_table):
         "collectionPoints": sorted(points.values(), key=lambda p: p["name"]),
         "requests": sorted(request_view, key=lambda r: r["requestId"]),
         "claims": claims,
+        "options": {"items": ITEMS, "areas": AREAS},
     }
