@@ -81,3 +81,12 @@ def test_add_endpoints(tables):
     status, body = call("POST", "/bundle/add",
                         {"collectionPoint": "Temple", "area": "Paota", "itemType": "pen", "quantity": 4})
     assert status == 400 and body["error"] == "invalid_item"
+
+
+def test_reset_clears_added_items(tables):
+    bundles, requests = tables
+    seed(bundles, requests)
+    add_bundle(bundles, "Temple", "Paota", "jackets", 4)
+    seed(bundles, requests, reset=True)
+    ids = [b["bundleId"] for b in bundles.scan()["Items"]]
+    assert len(ids) == 10 and not any(i.startswith("b-") for i in ids)

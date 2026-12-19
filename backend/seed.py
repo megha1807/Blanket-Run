@@ -24,7 +24,21 @@ BUNDLES = [
 ]
 
 
-def seed(bundles_table, requests_table):
+def clear(table, key):
+    resp = table.scan(ProjectionExpression=key)
+    items = resp["Items"]
+    while "LastEvaluatedKey" in resp:
+        resp = table.scan(ProjectionExpression=key, ExclusiveStartKey=resp["LastEvaluatedKey"])
+        items += resp["Items"]
+    with table.batch_writer() as batch:
+        for item in items:
+            batch.delete_item(Key={key: item[key]})
+
+
+def seed(bundles_table, requests_table, reset=False):
+    if reset:
+        clear(bundles_table, "bundleId")
+        clear(requests_table, "requestId")
     for r in REQUESTS:
         requests_table.put_item(Item=r)
     for bid, cp, area, item, qty in BUNDLES:
@@ -36,7 +50,8 @@ def seed(bundles_table, requests_table):
 
 
 if __name__ == "__main__":
+    import sys
     from app import get_tables
     bundles, requests = get_tables()
-    seed(bundles, requests)
+    seed(bundles, requests, reset="--reset" in sys.argv)
     print("Seeded", len(BUNDLES), "bundles and", len(REQUESTS), "requests")
