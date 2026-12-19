@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime, timezone
 
 from boto3.dynamodb.conditions import Key
@@ -6,6 +7,44 @@ from botocore.exceptions import ClientError
 
 def now_iso():
     return datetime.now(timezone.utc).isoformat()
+
+
+ITEMS = ["blankets", "jackets"]
+AREAS = ["Ratanada", "Paota", "Sardarpura"]
+
+
+def _clean_name(value):
+    if not isinstance(value, str):
+        return None
+    value = " ".join(value.split())
+    return value if 1 <= len(value) <= 60 else None
+
+
+def _check(area, item_type, quantity):
+    if item_type not in ITEMS:
+        return "invalid_item"
+    if area not in AREAS:
+        return "invalid_area"
+    if isinstance(quantity, bool) or not isinstance(quantity, int) or not 1 <= quantity <= 1000:
+        return "invalid_quantity"
+    return None
+
+
+def add_bundle(bundles_table, collection_point, area, item_type, quantity):
+    name = _clean_name(collection_point)
+    if name is None:
+        return {"ok": False, "error": "invalid_name"}
+    problem = _check(area, item_type, quantity)
+    if problem:
+        return {"ok": False, "error": problem}
+    bundle_id = "b-" + uuid.uuid4().hex[:8]
+    bundles_table.put_item(
+        Item={"bundleId": bundle_id, "collectionPoint": name, "area": area,
+              "itemType": item_type, "quantity": quantity,
+              "status": "available", "needsReview": False},
+        ConditionExpression="attribute_not_exists(bundleId)",
+    )
+    return {"ok": True, "bundleId": bundle_id}
 
 
 def claim_bundle(bundles_table, bundle_id, volunteer, request_id):
