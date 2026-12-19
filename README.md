@@ -61,12 +61,12 @@ There is no login. A volunteer types a name once and the page remembers it.
 
 ```mermaid
 flowchart LR
-  B["Browser<br/>plain HTML and JavaScript"] -->|"JSON over HTTP"| A["AWS SAM local API<br/>127.0.0.1:3000"]
+  B["Browser<br/>HTML, CSS and JavaScript"] -->|"JSON over HTTP"| A["AWS SAM local API<br/>127.0.0.1:3000"]
   A --> L["AWS Lambda handler<br/>backend/app.py"]
   L --> D[("DynamoDB Local<br/>Bundles and Requests tables")]
 ```
 
-- The page (`frontend/index.html`) refreshes every few seconds, so a claim in one window shows up in another.
+- The page (`frontend/index.html`, `frontend/styles.css`, `frontend/app.js`) refreshes every few seconds, so a claim in one window shows up in another.
 - `backend/app.py` is a Lambda handler. It validates the request, calls the matching function in `backend/bundles.py`, and maps results to HTTP status codes.
 - `backend/bundles.py` holds all the business logic, written against `boto3`.
 - Two DynamoDB tables: `Bundles` (key `bundleId`, with secondary index `requestId-index` on `requestId`) and `Requests` (key `requestId`).
@@ -162,7 +162,9 @@ Blanket-Run/
     conftest.py          shared moto DynamoDB fixture for pytest
     test_*.py            automated tests (38 total)
   frontend/
-    index.html           the whole page: home, volunteer and shelter views
+    index.html           page structure and navigation
+    styles.css           layout, colours and responsive styles
+    app.js               API calls, views, icons and user actions
   docs/
     screenshots/         images used in this README
 ```
@@ -187,7 +189,7 @@ I reviewed, ran, and tested all of the code, and checked key behaviours by delib
 
 ## Credits and licences
 
-Nothing is copied from templates or other projects. The illustrations (blanket, jacket, muffler, and sweater) are drawn as inline SVG in `frontend/index.html`. The page uses system fonts and loads nothing from the internet.
+Nothing is copied from templates or other projects. The illustrations (blanket, jacket, muffler, and sweater) are drawn as inline SVG in `frontend/app.js`. The page uses system fonts and loads nothing from the internet.
 
 | Component | Licence |
 | --- | --- |
