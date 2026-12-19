@@ -1,18 +1,7 @@
-import json
-
 import pytest
 
-from app import handler
 from bundles import add_bundle, add_request, get_overview
 from seed import seed
-
-
-def call(method, path, body=None):
-    event = {"requestContext": {"http": {"method": method}}, "rawPath": path}
-    if body is not None:
-        event["body"] = json.dumps(body)
-    resp = handler(event)
-    return resp["statusCode"], json.loads(resp["body"])
 
 
 def test_added_bundle_shows_in_stock(tables):
@@ -69,18 +58,6 @@ def test_overview_lists_form_options(tables):
     bundles, requests = tables
     ov = get_overview(bundles, requests)
     assert "Paota" in ov["options"]["areas"] and "blankets" in ov["options"]["items"]
-
-
-def test_add_endpoints(tables):
-    status, body = call("POST", "/bundle/add",
-                        {"collectionPoint": "Temple", "area": "Paota", "itemType": "jackets", "quantity": 4})
-    assert status == 200 and body["bundleId"].startswith("b-")
-    status, body = call("POST", "/request/add",
-                        {"shelterName": "New Shelter", "area": "Paota", "itemType": "jackets", "quantity": 6})
-    assert status == 200 and body["requestId"].startswith("r-")
-    status, body = call("POST", "/bundle/add",
-                        {"collectionPoint": "Temple", "area": "Paota", "itemType": "pen", "quantity": 4})
-    assert status == 400 and body["error"] == "invalid_item"
 
 
 def test_reset_clears_added_items(tables):

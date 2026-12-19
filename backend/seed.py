@@ -23,6 +23,15 @@ BUNDLES = [
     ("b10", "Ratanada Community Hall", "Ratanada", "blankets", 8),
 ]
 
+# demo accounts for trying the app (all share one password)
+DEMO_PASSWORD = "winter2026"
+DEMO_USERS = [
+    ("Asha", "asha@demo.test", "volunteer"),
+    ("Ravi", "ravi@demo.test", "volunteer"),
+    ("Shelter Team", "shelter@demo.test", "shelter"),
+    ("Meera", "donor@demo.test", "donor"),
+]
+
 
 def clear(table, key):
     resp = table.scan(ProjectionExpression=key)
@@ -49,9 +58,20 @@ def seed(bundles_table, requests_table, reset=False):
         })
 
 
+def seed_users(users_table):
+    from auth import signup
+    for name, email, role in DEMO_USERS:
+        signup(users_table, name, email, DEMO_PASSWORD, role)  # an existing email is simply skipped
+
+
 if __name__ == "__main__":
     import sys
-    from app import get_tables
+    from app import get_tables, get_users_table
     bundles, requests = get_tables()
-    seed(bundles, requests, reset="--reset" in sys.argv)
-    print("Seeded", len(BUNDLES), "bundles and", len(REQUESTS), "requests")
+    users = get_users_table()
+    reset = "--reset" in sys.argv
+    seed(bundles, requests, reset=reset)
+    if reset:
+        clear(users, "email")
+    seed_users(users)
+    print("Seeded", len(BUNDLES), "bundles,", len(REQUESTS), "requests and", len(DEMO_USERS), "demo accounts")
