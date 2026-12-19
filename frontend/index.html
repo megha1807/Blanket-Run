@@ -90,13 +90,21 @@
   .warn { color:var(--warn); font-weight:600; font-size:.88rem; }
 
   /* shelter view */
-  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(330px, 1fr)); gap:16px; padding:14px 0 40px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(330px, 1fr)); gap:16px; padding:14px 0 18px; }
   .rhead { display:grid; grid-template-columns:44px 1fr; gap:10px; align-items:center; }
   .bar2 { height:10px; background:var(--line); border-radius:999px; margin:10px 0; overflow:hidden; }
   .bar2 span { display:block; height:100%; background:var(--ok); border-radius:999px; }
   .incoming { background:var(--cream); border-radius:10px; padding:8px 10px; margin:8px 0; }
   .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; }
   .controls input[type=number] { width:90px; }
+
+  /* add forms */
+  .form { background:var(--cream); border-style:dashed; }
+  .form label { display:block; font-weight:600; font-size:.9rem; margin-top:10px; }
+  .form input, .form select { width:100%; max-width:none; margin-top:4px; }
+  .form .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .form button { margin-top:14px; width:100%; }
+  .formwrap { max-width:520px; padding-bottom:40px; }
 
   @media (max-width:860px) { .hero { grid-template-columns:1fr; } .art { grid-template-columns:repeat(4, 1fr); } .tile .ico svg { width:56px; height:56px; } .two { grid-template-columns:1fr; } }
   @media (max-width:560px) { .bundle { grid-template-columns:44px 1fr; } .bundle .act { grid-column:1 / -1; } .hero h1 { font-size:1.9rem; } }
@@ -131,7 +139,7 @@
 const API = "http://127.0.0.1:3000";
 const AUTO_REFRESH = !location.search.includes("norefresh");
 let data = null;
-const sel = {}; // remembers dropdown and input values between refreshes
+const sel = {}; // remembers dropdown and form values between refreshes
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
@@ -144,7 +152,7 @@ const SHAPES = {
   blankets: (c) => `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="14" width="52" height="36" rx="5" fill="${c}"/><rect x="6" y="24" width="52" height="5" fill="#fff" fill-opacity=".55"/><rect x="6" y="35" width="52" height="5" fill="#fff" fill-opacity=".55"/><path d="M10 50v7M18 50v7M26 50v7M34 50v7M42 50v7M50 50v7" stroke="${c}" stroke-width="3" stroke-linecap="round"/></svg>`,
   jackets: (c) => `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M23 8l9 8 9-8 16 11-4 15-7-2v24H22V32l-7 2-4-15z" fill="${c}"/><path d="M32 16v40" stroke="#fff" stroke-opacity=".7" stroke-width="2"/><rect x="24" y="42" width="6" height="8" rx="2" fill="#fff" fill-opacity=".45"/><rect x="34" y="42" width="6" height="8" rx="2" fill="#fff" fill-opacity=".45"/></svg>`,
   muffler: (c) => `<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="22" rx="20" ry="9" fill="none" stroke="${c}" stroke-width="9"/><rect x="34" y="28" width="13" height="26" rx="3" fill="${c}"/><rect x="34" y="36" width="13" height="4" fill="#fff" fill-opacity=".55"/><rect x="34" y="45" width="13" height="4" fill="#fff" fill-opacity=".55"/><path d="M37 54v6M41 54v6M45 54v6" stroke="${c}" stroke-width="2.5" stroke-linecap="round"/></svg>`,
-  sweater: (c) => `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 9h16l5 5 13 8-4 14-8-3v22H22V33l-8 3-4-14 13-8z" fill="${c}"/><path d="M26 9c2 6 10 6 12 0" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="3"/><rect x="22" y="40" width="20" height="4" fill="#fff" fill-opacity=".45"/><rect x="22" y="48" width="20" height="4" fill="#fff" fill-opacity=".45"/></svg>`,
+  sweater: (c) => `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M24 9h16l5 5 13 8-4 14-8-3v22H22V33l-8 3-4-14 13-8z" fill="${c}"/><path d="M26 9c2 6 10 6 12 0" fill="none" stroke="#fff" fill-opacity=".75" stroke-width="3"/><rect x="22" y="40" width="20" height="4" fill="#fff" fill-opacity=".45"/><rect x="22" y="48" width="20" height="4" fill="#fff" fill-opacity=".45"/></svg>`,
 };
 function icon(item) {
   const key = SHAPES[item] ? item : "blankets";
@@ -161,6 +169,10 @@ const MESSAGES = {
   request_not_found: "That shelter request no longer exists.",
   missing_fields: "Something was missing. Check the form and try again.",
   name_too_long: "Please use a shorter name (50 characters or fewer).",
+  invalid_name: "Please enter a name of 60 characters or fewer.",
+  invalid_item: "Please choose blankets or jackets.",
+  invalid_area: "Please choose one of the listed areas.",
+  invalid_quantity: "How many must be a whole number from 1 to 1000.",
 };
 let msgTimer;
 function show(text, kind) {
@@ -189,15 +201,19 @@ async function api(method, path, body) {
   return { ok: res.ok, status: res.status, json };
 }
 
+// returns true when the server accepted the action
 async function act(path, body, okText) {
+  let ok = false;
   try {
     const r = await api("POST", path, body);
+    ok = r.ok;
     if (r.ok) show(okText, "ok");
     else show(MESSAGES[r.json.error] || "Something went wrong. Please try again.", "err");
   } catch (e) {
     show("Can't reach the API. Is sam local start-api running?", "err");
   }
   await load();
+  return ok;
 }
 
 async function load() {
@@ -237,6 +253,24 @@ function impact() {
     ${stat(t.delivered, "items delivered")}
     ${stat(t.needed, "items shelters still need")}
   </div>`;
+}
+
+// a small form for adding a bundle (prefix "nb") or a shelter request (prefix "nr")
+function optionList(values, key) {
+  const current = sel[key] ?? values[0];
+  return values.map((v) => `<option value="${esc(v)}" ${v === current ? "selected" : ""}>${esc(v)}</option>`).join("");
+}
+function addForm(prefix, title, hint, nameLabel, placeholder, action, buttonText) {
+  const opts = (data && data.options) || { items: ["blankets", "jackets"], areas: [] };
+  return `<div class="card form"><h2>${title}</h2>
+    <div class="muted small">${hint}</div>
+    <label>${nameLabel}<input data-key="${prefix}-name" maxlength="60" placeholder="${placeholder}" value="${esc(sel[prefix + "-name"] ?? "")}"></label>
+    <div class="pair">
+      <label>Area<select data-key="${prefix}-area">${optionList(opts.areas, prefix + "-area")}</select></label>
+      <label>Item<select data-key="${prefix}-item">${optionList(opts.items, prefix + "-item")}</select></label>
+    </div>
+    <label>How many<input type="number" min="1" max="1000" step="1" data-key="${prefix}-qty" placeholder="e.g. 10" value="${esc(sel[prefix + "-qty"] ?? "")}"></label>
+    <button data-action="${action}">${buttonText}</button></div>`;
 }
 
 function renderHome() {
@@ -310,10 +344,14 @@ function renderVolunteer() {
       ${actions}</div></div>`;
   }).join("") || `<p class="muted">No pickups claimed yet. Claim a bundle to get started.</p>`;
 
+  const form = addForm("nb", "Add a bundle",
+    "Have blankets or jackets to donate? List a bundle so volunteers can pick it up.",
+    "Collection point name", "e.g. Ratanada Library", "addbundle", "Add bundle");
+
   return `
   <div class="page-title"><h1>Volunteer</h1><div class="muted">Pick a bundle, choose a nearby shelter, claim it.</div></div>
   <div class="two">
-    <section><h2>Collection points</h2>${points}</section>
+    <section><h2>Collection points</h2>${points}${form}</section>
     <section><h2>Pickups</h2>${claims}</section>
   </div>`;
 }
@@ -344,9 +382,14 @@ function renderShelter() {
       </div></div>`;
   }).join("") || `<p class="muted">No shelter requests yet.</p>`;
 
+  const form = addForm("nr", "Add a request",
+    "Need blankets or jackets? Post a request so volunteers nearby can bring them.",
+    "Shelter name", "e.g. Sardarpura Night Shelter", "addrequest", "Add request");
+
   return `
   <div class="page-title"><h1>Shelter</h1><div class="muted">See what is coming to you, and change your need if plans change.</div></div>
-  <div class="grid">${cards}</div>`;
+  <div class="grid">${cards}</div>
+  <div class="formwrap">${form}</div>`;
 }
 
 function render() {
@@ -381,6 +424,28 @@ document.addEventListener("click", (e) => {
     delete sel["need-" + id];
     return act("/request/update", { requestId: id, quantityNeeded: 0 }, "Marked as no longer needed. Claimed pickups were flagged for review.");
   }
+  if (action === "addbundle" || action === "addrequest") {
+    const isBundle = action === "addbundle";
+    const p = isBundle ? "nb" : "nr";
+    const label = field(p + "-name").value.trim();
+    const area = field(p + "-area").value;
+    const item = field(p + "-item").value;
+    const qty = Number(field(p + "-qty").value);
+    if (!label) return show(isBundle ? "Enter the collection point name." : "Enter the shelter name.", "err");
+    if (!area) return show("Choose an area.", "err");
+    if (!Number.isInteger(qty) || qty < 1 || qty > 1000) return show(MESSAGES.invalid_quantity, "err");
+    const path = isBundle ? "/bundle/add" : "/request/add";
+    const body = isBundle
+      ? { collectionPoint: label, area, itemType: item, quantity: qty }
+      : { shelterName: label, area, itemType: item, quantity: qty };
+    const okText = isBundle ? "Bundle added. Volunteers can claim it now." : "Request added. Volunteers can see it now.";
+    return act(path, body, okText).then((ok) => {
+      if (ok) {
+        ["name", "area", "item", "qty"].forEach((k) => { delete sel[p + "-" + k]; });
+        render();
+      }
+    });
+  }
   if (!name) return show("Type your name at the top first.", "err");
   if (action === "claim") {
     return act("/claim", { bundleId: id, volunteer: name, requestId: field("claim-" + id).value }, "Bundle claimed. Thank you!");
@@ -398,7 +463,7 @@ load();
 if (AUTO_REFRESH) {
   setInterval(() => {
     const a = document.activeElement;
-    // don't redraw while someone is choosing from a dropdown or typing a number
+    // don't redraw while someone is choosing from a dropdown or typing in a form
     if (a && (a.tagName === "SELECT" || (a.tagName === "INPUT" && a.id !== "name"))) return;
     load();
   }, 4000);
