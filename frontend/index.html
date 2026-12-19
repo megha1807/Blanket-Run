@@ -201,18 +201,26 @@ async function api(method, path, body) {
   return { ok: res.ok, status: res.status, json };
 }
 
+let busy = false;
+
 // returns true when the server accepted the action
-async function act(path, body, okText) {
+async function act(path, body, okText, onSuccess) {
+  if (busy) return false;   // ignore clicks while a request is still in flight
+  busy = true;
   let ok = false;
   try {
     const r = await api("POST", path, body);
     ok = r.ok;
-    if (r.ok) show(okText, "ok");
-    else show(MESSAGES[r.json.error] || "Something went wrong. Please try again.", "err");
+    if (r.ok) {
+      show(okText, "ok");
+      if (onSuccess) onSuccess();
+    } else {
+      show(MESSAGES[r.json.error] || "Something went wrong. Please try again.", "err");
+    }
   } catch (e) {
     show("Can't reach the API. Is sam local start-api running?", "err");
   }
-  await load();
+  try { await load(); } finally { busy = false; }
   return ok;
 }
 
@@ -439,11 +447,8 @@ document.addEventListener("click", (e) => {
       ? { collectionPoint: label, area, itemType: item, quantity: qty }
       : { shelterName: label, area, itemType: item, quantity: qty };
     const okText = isBundle ? "Bundle added. Volunteers can claim it now." : "Request added. Volunteers can see it now.";
-    return act(path, body, okText).then((ok) => {
-      if (ok) {
-        ["name", "area", "item", "qty"].forEach((k) => { delete sel[p + "-" + k]; });
-        render();
-      }
+    return act(path, body, okText, () => {
+      ["name", "area", "item", "qty"].forEach((k) => { delete sel[p + "-" + k]; });
     });
   }
   if (!name) return show("Type your name at the top first.", "err");
