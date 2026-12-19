@@ -3,33 +3,46 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Blanket Run</title>
+<title>Blanket Run: winter relief, coordinated</title>
+<meta name="description" content="Blanket Run connects donors, collection points, volunteers and shelters so every blanket and jacket reaches the right place.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="top">
-  <div class="bar">
-    <a class="brand" href="#home"><span id="logo"></span> Blanket Run</a>
-    <nav>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="#home"><span id="logo"></span><span>Blanket Run</span></a>
+    <nav id="nav" aria-label="Main">
       <a data-view="home" href="#home">Home</a>
       <a data-view="volunteer" href="#volunteer">Volunteer</a>
       <a data-view="shelter" href="#shelter">Shelter</a>
+      <a data-view="donate" href="#donate">Donate</a>
     </nav>
+    <div id="account" class="account"></div>
     <span id="conn" class="conn">Connecting…</span>
   </div>
 </header>
 
-<div id="namebar" class="namebar hidden">
-  <div class="wrap">
-    <label for="name">Your name</label>
-    <input id="name" maxlength="50" placeholder="e.g. Asha">
-    <span class="muted small">Used when you claim, redirect or deliver a pickup.</span>
-  </div>
-</div>
+<noscript><p class="wrap" style="padding:24px 18px">Blanket Run needs JavaScript to run.</p></noscript>
+<main id="app"></main>
+<div id="msg" class="toast hidden" role="status" aria-live="polite"></div>
 
-<div id="msg" class="msg hidden" role="status"></div>
-<main id="app" class="wrap"></main>
-<footer>Built for WeMakeDevs × AWS Winter Hacks · AWS Lambda, DynamoDB and SAM</footer>
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <div class="footer-brand">Blanket Run</div>
+      <p>Together, we can make every winter warmer by connecting donors, collection points, volunteers and shelters.</p>
+    </div>
+    <div>
+      <h4>Explore</h4>
+      <a href="#home">Home</a><a href="#volunteer">Volunteer</a><a href="#shelter">Shelter</a><a href="#donate">Donate</a>
+    </div>
+    <div>
+      <h4>About</h4>
+      <p>Built for WeMakeDevs × AWS Winter Hacks with AWS Lambda, DynamoDB and the SAM CLI.</p>
+      <a href="https://github.com/megha1807/Blanket-Run">Source on GitHub</a>
+    </div>
+  </div>
+</footer>
 
 <script src="app.js" defer></script>
 </body>
