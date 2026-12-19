@@ -19,9 +19,10 @@ def claim(name):
         results[name] = (e.code, e.read().decode())
 
 
-threads = [threading.Thread(target=claim, args=(n,)) for n in ("Asha", "Ravi")]
-for t in threads:
-    t.start()
-for t in threads:
-    t.join()
-print(results)
+if __name__ == "__main__":
+    threads = [threading.Thread(target=claim, args=(n,)) for n in ("Asha", "Ravi")]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    print(results)
