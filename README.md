@@ -4,7 +4,7 @@ Turn a pile of donated blankets and jackets into useful deliveries.
 
 Built solo by Megha ([@megha1807](https://github.com/megha1807)) for the WeMakeDevs x AWS Winter Hacks (17 to 20 December 2026).
 
-**Demo video:** PASTE-YOUTUBE-LINK-HERE
+**Demo video:** https://www.youtube.com/watch?v=0rym4_2K6FA
 
 ## The problem
 
