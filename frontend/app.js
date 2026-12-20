@@ -351,7 +351,7 @@ function homeHtml() {
       <details><summary>How are duplicate pickups prevented?</summary><p>Each claim is one conditional update in DynamoDB. It only succeeds if the bundle is still available, so exactly one volunteer wins.</p></details>
       <details><summary>What happens if a shelter changes its request?</summary><p>Bundles already claimed for that shelter are marked Needs review. The volunteer can redirect them to another nearby shelter or deliver them.</p></details>
       <details><summary>Which account do I need?</summary><p>Donors list bundles, volunteers claim and deliver them, and shelters post and change requests. Everyone can see the live numbers without an account.</p></details>
-      <details><summary>Is this real data?</summary><p>No. This is a demo built for a hackathon. The shelters, places, accounts and photographs are for illustration, and the photographs are AI-generated.</p></details>
+      <details><summary>Is this real data?</summary><p>No. The shelters, places, accounts and photographs are for illustration, and the photographs are AI-generated.</p></details>
     </div>
   </section>
 
