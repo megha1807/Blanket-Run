@@ -64,6 +64,32 @@ def seed_users(users_table):
         signup(users_table, name, email, DEMO_PASSWORD, role)  # an existing email is simply skipped
 
 
+def assign_demo_owner(requests_table, users_table):
+    """The demo shelter account owns the demo requests, so other shelters cannot edit them."""
+    shelter = users_table.get_item(Key={"email": "shelter@demo.test"}).get("Item")
+    if not shelter:
+        return
+    for r in REQUESTS:
+        requests_table.update_item(
+            Key={"requestId": r["requestId"]},
+            UpdateExpression="SET ownerHandle = :h",
+            ExpressionAttributeValues={":h": shelter["handle"]},
+        )
+
+
+def assign_demo_donor(bundles_table, users_table):
+    """The demo donor account donated a few of the demo bundles, so its history is not empty."""
+    donor = users_table.get_item(Key={"email": "donor@demo.test"}).get("Item")
+    if not donor:
+        return
+    for bundle_id in ("b01", "b04", "b07"):
+        bundles_table.update_item(
+            Key={"bundleId": bundle_id},
+            UpdateExpression="SET donorHandle = :h",
+            ExpressionAttributeValues={":h": donor["handle"]},
+        )
+
+
 if __name__ == "__main__":
     import sys
     from app import get_tables, get_users_table
@@ -74,4 +100,6 @@ if __name__ == "__main__":
     if reset:
         clear(users, "email")
     seed_users(users)
+    assign_demo_owner(requests, users)
+    assign_demo_donor(bundles, users)
     print("Seeded", len(BUNDLES), "bundles,", len(REQUESTS), "requests and", len(DEMO_USERS), "demo accounts")

@@ -22,6 +22,7 @@ ERROR_STATUS = {
     "not_claimed": 409,
     "email_taken": 409,
     "not_yours": 403,
+    "not_your_request": 403,
     "wrong_role": 403,
     "login_required": 401,
     "invalid_credentials": 401,
@@ -149,6 +150,12 @@ def handler(event, context=None):
         qty = data.get("quantityNeeded")
         if not request_id or isinstance(qty, bool) or not isinstance(qty, int) or qty < 0:
             return respond(400, {"ok": False, "error": "missing_fields"})
+        existing = requests.get_item(Key={"requestId": request_id}).get("Item")
+        if existing is None:
+            return respond(404, {"ok": False, "error": "request_not_found"})
+        owner = existing.get("ownerHandle")
+        if owner and owner != user["handle"]:
+            return respond(403, {"ok": False, "error": "not_your_request"})
         try:
             return respond(200, update_request(requests, bundles, request_id, qty))
         except ClientError as e:
@@ -159,11 +166,11 @@ def handler(event, context=None):
     if path == "/bundle/add":
         return from_result(add_bundle(
             bundles, data.get("collectionPoint"), data.get("area"),
-            data.get("itemType"), data.get("quantity")))
+            data.get("itemType"), data.get("quantity"), donor=user["handle"]))
 
     if path == "/request/add":
         return from_result(add_request(
             requests, data.get("shelterName"), data.get("area"),
-            data.get("itemType"), data.get("quantity")))
+            data.get("itemType"), data.get("quantity"), owner=user["handle"]))
 
     return respond(404, {"ok": False, "error": "not_found"})

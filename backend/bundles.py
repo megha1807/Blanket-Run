@@ -13,69 +13,16 @@ ITEMS = ["blankets", "jackets"]
 AREAS = ["Ratanada", "Paota", "Sardarpura"]
 
 
-def _clean_name(value):
-    if not isinstance(value, str):
-        return None
-    value = " ".join(value.split())
-    return value if 1 <= len(value) <= 60 else None
-
-
-def _check(area, item_type, quantity):
-    if item_type not in ITEMS:
-        return "invalid_item"
-    if area not in AREAS:
-        return "invalid_area"
-    if isinstance(quantity, bool) or not isinstance(quantity, int) or not 1 <= quantity <= 1000:
-        return "invalid_quantity"
-    return None
-
-
-def add_bundle(bundles_table, collection_point, area, item_type, quantity):
-    name = _clean_name(collection_point)
-    if name is None:
-        return {"ok": False, "error": "invalid_name"}
-    problem = _check(area, item_type, quantity)
-    if problem:
-        return {"ok": False, "error": problem}
-    bundle_id = "b-" + uuid.uuid4().hex[:8]
-    bundles_table.put_item(
-        Item={"bundleId": bundle_id, "collectionPoint": name, "area": area,
-              "itemType": item_type, "quantity": quantity,
-              "status": "available", "needsReview": False},
-        ConditionExpression="attribute_not_exists(bundleId)",
-    )
-    return {"ok": True, "bundleId": bundle_id}
-
-
-def add_request(requests_table, shelter_name, area, item_type, quantity):
-    name = _clean_name(shelter_name)
-    if name is None:
-        return {"ok": False, "error": "invalid_name"}
-    problem = _check(area, item_type, quantity)
-    if problem:
-        return {"ok": False, "error": problem}
-    request_id = "r-" + uuid.uuid4().hex[:8]
-    requests_table.put_item(
-        Item={"requestId": request_id, "shelterName": name, "area": area,
-              "itemType": item_type, "quantityNeeded": quantity, "updatedAt": now_iso()},
-        ConditionExpression="attribute_not_exists(requestId)",
-    )
-    return {"ok": True, "requestId": request_id}
-
-
 def claim_bundle(bundles_table, bundle_id, volunteer, request_id):
     try:
         bundles_table.update_item(
             Key={"bundleId": bundle_id},
-            UpdateExpression="SET #s = :claimed, claimedBy = :v, requestId = :r, needsReview = :f",
+            UpdateExpression="SET #s = :claimed, claimedBy = :v, requestId = :r, needsReview = :f, claimedAt = :t",
             ConditionExpression="#s = :available",
             ExpressionAttributeNames={"#s": "status"},
             ExpressionAttributeValues={
-                ":claimed": "claimed",
-                ":available": "available",
-                ":v": volunteer,
-                ":r": request_id,
-                ":f": False,
+                ":claimed": "claimed", ":available": "available",
+                ":v": volunteer, ":r": request_id, ":f": False, ":t": now_iso(),
             },
         )
         return {"ok": True}
@@ -135,10 +82,8 @@ def reassign_bundle(requests_table, bundles_table, bundle_id, volunteer, new_req
             ConditionExpression="#s = :claimed AND claimedBy = :v",
             ExpressionAttributeNames={"#s": "status"},
             ExpressionAttributeValues={
-                ":r": new_request_id,
-                ":f": False,
-                ":claimed": "claimed",
-                ":v": volunteer,
+                ":r": new_request_id, ":f": False,
+                ":claimed": "claimed", ":v": volunteer,
             },
         )
         return {"ok": True}
@@ -156,10 +101,8 @@ def mark_delivered(bundles_table, bundle_id, volunteer):
             ConditionExpression="#s = :claimed AND claimedBy = :v",
             ExpressionAttributeNames={"#s": "status"},
             ExpressionAttributeValues={
-                ":delivered": "delivered",
-                ":claimed": "claimed",
-                ":v": volunteer,
-                ":f": False,
+                ":delivered": "delivered", ":claimed": "claimed",
+                ":v": volunteer, ":f": False,
             },
         )
         return {"ok": True}
@@ -183,7 +126,6 @@ def get_overview(bundles_table, requests_table):
     requests = _scan_all(requests_table)
     shelter_name = {r["requestId"]: r.get("shelterName") for r in requests}
 
-    # covered = quantity in bundles claimed OR delivered for each request
     covered = {}
     for b in bundles:
         if b["status"] in ("claimed", "delivered") and b.get("requestId"):
@@ -202,6 +144,7 @@ def get_overview(bundles_table, requests_table):
             "covered": got,
             "remaining": max(0, needed - got),
             "surplus": max(0, got - needed),
+            "ownerHandle": r.get("ownerHandle"),
         })
 
     points = {}
@@ -218,6 +161,7 @@ def get_overview(bundles_table, requests_table):
             "bundleId": b["bundleId"],
             "itemType": item,
             "quantity": qty,
+            "donorHandle": b.get("donorHandle"),
             "suggestedRequestIds": [
                 v["requestId"] for v in request_view
                 if v["area"] == b.get("area") and v["itemType"] == item and v["remaining"] > 0
@@ -228,6 +172,8 @@ def get_overview(bundles_table, requests_table):
         {
             "bundleId": b["bundleId"],
             "collectionPoint": b.get("collectionPoint"),
+            "area": b.get("area"),
+            "donorHandle": b.get("donorHandle"),
             "itemType": b.get("itemType"),
             "quantity": int(b["quantity"]),
             "claimedBy": b.get("claimedBy"),
@@ -246,3 +192,53 @@ def get_overview(bundles_table, requests_table):
         "claims": claims,
         "options": {"items": ITEMS, "areas": AREAS},
     }
+
+
+def _clean_name(value):
+    if not isinstance(value, str):
+        return None
+    value = " ".join(value.split())
+    return value if 1 <= len(value) <= 60 else None
+
+
+def _check(area, item_type, quantity):
+    if item_type not in ITEMS:
+        return "invalid_item"
+    if area not in AREAS:
+        return "invalid_area"
+    if isinstance(quantity, bool) or not isinstance(quantity, int) or not 1 <= quantity <= 1000:
+        return "invalid_quantity"
+    return None
+
+
+def add_bundle(bundles_table, collection_point, area, item_type, quantity, donor=None):
+    name = _clean_name(collection_point)
+    if name is None:
+        return {"ok": False, "error": "invalid_name"}
+    problem = _check(area, item_type, quantity)
+    if problem:
+        return {"ok": False, "error": problem}
+    bundle_id = "b-" + uuid.uuid4().hex[:8]
+    item = {"bundleId": bundle_id, "collectionPoint": name, "area": area,
+            "itemType": item_type, "quantity": quantity,
+            "status": "available", "needsReview": False}
+    if donor:
+        item["donorHandle"] = donor
+    bundles_table.put_item(Item=item, ConditionExpression="attribute_not_exists(bundleId)")
+    return {"ok": True, "bundleId": bundle_id}
+
+
+def add_request(requests_table, shelter_name, area, item_type, quantity, owner=None):
+    name = _clean_name(shelter_name)
+    if name is None:
+        return {"ok": False, "error": "invalid_name"}
+    problem = _check(area, item_type, quantity)
+    if problem:
+        return {"ok": False, "error": problem}
+    request_id = "r-" + uuid.uuid4().hex[:8]
+    item = {"requestId": request_id, "shelterName": name, "area": area,
+            "itemType": item_type, "quantityNeeded": quantity, "updatedAt": now_iso()}
+    if owner:
+        item["ownerHandle"] = owner
+    requests_table.put_item(Item=item, ConditionExpression="attribute_not_exists(requestId)")
+    return {"ok": True, "requestId": request_id}
