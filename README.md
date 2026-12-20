@@ -53,7 +53,7 @@ Anyone can view live numbers and collection points without logging in. Sign-up a
    ```python
    table.update_item(
        Key={"bundleId": bundle_id},
-       UpdateExpression="SET #s = :claimed, claimedBy = :v, requestId = :r, needsReview = :f",
+       UpdateExpression="SET #s = :claimed, claimedBy = :v, requestId = :r, needsReview = :f, claimedAt = :t",
        ConditionExpression="#s = :available",  # only if still available
        ...
    )
