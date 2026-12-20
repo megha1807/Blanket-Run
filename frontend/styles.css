@@ -201,3 +201,7 @@ input:focus, select:focus { outline:none; border-color:var(--navy-2); box-shadow
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { transition:none !important; animation:none !important; scroll-behavior:auto !important; }
 }
+
+/* area filter */
+.filterbar { display:flex; align-items:center; gap:10px; margin-bottom:20px; flex-wrap:wrap; }
+.filterbar label { font-weight:700; color:var(--navy); }

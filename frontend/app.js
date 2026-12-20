@@ -16,12 +16,15 @@ let data = null;          // the latest /overview response
 let session = null;      // { token, user: { name, role, handle, email } }
 let pendingRole = "volunteer";
 let busy = false;
+let areaFilter = "all";   // "all" or the name of one area
 const sel = {};           // remembers dropdown and number values while lists refresh
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const byId = (list) => Object.fromEntries(list.map((r) => [r.requestId, r]));
+const inArea = (item) => areaFilter === "all" || item.area === areaFilter;
+const handle = () => (session && session.user ? session.user.handle : null);
 
 /* ---------- small illustrations (drawn here as inline SVG) ---------- */
 const COLORS = { blankets: "#e4572e", jackets: "#1b3a5c", muffler: "#f4a259", sweater: "#6d4c9f" };
@@ -46,6 +49,7 @@ const MESSAGES = {
   missing_fields: "Something was missing. Check the form and try again.",
   login_required: "Please log in first.",
   wrong_role: "Your account type can't do that. Use the right kind of account.",
+  not_your_request: "That request belongs to another shelter.",
   invalid_credentials: "That email or password is not right.",
   email_taken: "An account with that email already exists. Try logging in.",
   invalid_name: "Please enter a name (50 characters or fewer for people, 60 for places).",
@@ -166,7 +170,7 @@ function statsHtml() {
 /* ---------- lists that refresh with the data ---------- */
 function pointsHtml(canClaim) {
   const reqs = byId(data.requests);
-  return data.collectionPoints.map((p) => {
+  return data.collectionPoints.filter(inArea).map((p) => {
     const stock = Object.entries(p.stock)
       .map(([item, qty]) => `<span class="chip">${esc(qty)} ${esc(item)}</span>`).join("");
     const rows = p.bundles.map((b) => {
@@ -193,7 +197,11 @@ function pointsHtml(canClaim) {
 
 function claimsHtml(canAct) {
   const me = session && session.user ? session.user.handle : null;
-  return data.claims.map((c) => {
+  const flagged = canAct && me
+    ? data.claims.filter((c) => c.claimedBy === me && c.status === "claimed" && c.needsReview).length : 0;
+  const banner = flagged
+    ? `<div class="notice"><span>${esc(flagged)} of your pickups need review because a shelter's need changed.</span></div>` : "";
+  return banner + data.claims.filter(inArea).map((c) => {
     const mine = me && c.claimedBy === me;
     const badge = c.status === "delivered" ? `<span class="badge done">Delivered</span>`
       : c.needsReview ? `<span class="badge review">Needs review</span>`
@@ -219,8 +227,9 @@ function claimsHtml(canAct) {
 }
 
 function requestsHtml(canEdit) {
-  return data.requests.map((r) => {
+  return data.requests.filter(inArea).map((r) => {
     const closed = r.quantityNeeded === 0;
+    const editable = canEdit && (!r.ownerHandle || r.ownerHandle === handle());
     const pct = closed ? 100 : Math.min(100, Math.round((100 * r.covered) / r.quantityNeeded));
     const incoming = data.claims.filter((c) => c.requestId === r.requestId).map((c) => {
       const state = c.status === "delivered" ? "delivered" : c.needsReview ? "needs review" : "on the way";
@@ -228,7 +237,7 @@ function requestsHtml(canEdit) {
     }).join("");
     const key = "need-" + r.requestId;
     const value = sel[key] ?? r.quantityNeeded;
-    const controls = canEdit ? `<div class="controls">
+    const controls = editable ? `<div class="controls">
         <label class="small">Change need <input type="number" min="0" data-key="${key}" value="${esc(value)}"></label>
         <button class="btn btn-outline btn-small" data-action="need" data-id="${esc(r.requestId)}">Update</button>
         ${closed ? "" : `<button class="btn btn-danger btn-small" data-action="cancel" data-id="${esc(r.requestId)}">No longer needed</button>`}
@@ -241,8 +250,38 @@ function requestsHtml(canEdit) {
       <div class="small">${esc(r.covered)} covered · ${esc(r.remaining)} still needed</div>
       ${r.surplus ? `<div class="warn">${esc(r.surplus)} more than needed is already on its way</div>` : ""}
       ${incoming ? `<div class="incoming"><strong class="small">Coming to you</strong>${incoming}</div>` : ""}
-      ${controls}</div>`;
+      ${controls}${canEdit && !editable ? `<div class="muted small" style="margin-top:10px">Managed by another shelter.</div>` : ""}</div>`;
   }).join("") || `<p class="muted">No shelter requests yet.</p>`;
+}
+
+function filterBar() {
+  return `<div class="filterbar"><label for="area-filter">Show area</label><select id="area-filter" data-filter></select></div>`;
+}
+
+// the donor's own history: bundles still waiting, plus ones a volunteer has claimed or delivered
+function mineHtml() {
+  const me = handle();
+  if (!me) return "";
+  const rows = [];
+  data.collectionPoints.forEach((p) => p.bundles.forEach((b) => {
+    if (b.donorHandle === me) rows.push({ id: b.bundleId, item: b.itemType, qty: b.quantity, place: p.name, badge: "Available", cls: "claimed", detail: "Waiting for a volunteer" });
+  }));
+  data.claims.forEach((c) => {
+    if (c.donorHandle !== me) return;
+    const where = c.shelterName || "a shelter";
+    rows.push({ id: c.bundleId, item: c.itemType, qty: c.quantity, place: c.collectionPoint,
+      badge: c.status === "delivered" ? "Delivered" : "On the way", cls: c.status === "delivered" ? "done" : "review",
+      detail: (c.status === "delivered" ? "Delivered to " : "On its way to ") + where });
+  });
+  if (!rows.length) return `<p class="muted">You haven't listed anything yet. Your donations will appear here.</p>`;
+  rows.sort((a, b) => a.id.localeCompare(b.id));
+  const listed = rows.reduce((n, r) => n + r.qty, 0);
+  const delivered = rows.filter((r) => r.badge === "Delivered").reduce((n, r) => n + r.qty, 0);
+  return `<p class="muted small" style="margin-bottom:12px">${esc(listed)} items listed, ${esc(delivered)} delivered.</p>`
+    + rows.map((r) => `<div class="card claim">${icon(r.item)}<div>
+      <div class="between"><strong>${esc(r.qty)} ${esc(r.item)}</strong><span class="badge ${r.cls}">${r.badge}</span></div>
+      <div class="small">${esc(r.detail)}</div>
+      <div class="muted small">${esc(r.place)} · Bundle ${esc(r.id)}</div></div></div>`).join("");
 }
 
 function typingInLive() {
@@ -250,6 +289,11 @@ function typingInLive() {
   return !!(a && (a.tagName === "SELECT" || a.tagName === "INPUT") && a.closest && a.closest("[data-live]"));
 }
 function fillOptions() {
+  document.querySelectorAll("select[data-filter]").forEach((s) => {
+    if (s.options.length || !data.options) return;
+    s.innerHTML = `<option value="all">All areas</option>` + data.options.areas.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+    s.value = areaFilter;
+  });
   document.querySelectorAll("select[data-options]").forEach((s) => {
     const list = data.options && data.options[s.dataset.options];
     if (!list || s.options.length) return;
@@ -266,6 +310,7 @@ function paintLive() {
   set("live-points", pointsHtml(role === "volunteer"));
   set("live-claims", claimsHtml(role === "volunteer"));
   set("live-requests", requestsHtml(role === "shelter"));
+  set("live-mine", mineHtml());
 }
 
 /* ---------- pages ---------- */
@@ -365,7 +410,7 @@ function homeHtml() {
 
 function volunteerHtml() {
   return pageHead("Volunteer", "Pick a bundle, choose a nearby shelter, claim it, and see every pickup in one place.")
-    + `<div class="wrap page">${notice("volunteer")}
+    + `<div class="wrap page">${notice("volunteer")}${filterBar()}
       <div class="two">
         <section><h2>Collection points</h2><div id="live-points" data-live></div></section>
         <section><h2>Pickups</h2><div id="live-claims" data-live></div></section>
@@ -388,14 +433,16 @@ function shelterHtml() {
   const form = myRole() === "shelter"
     ? `<div style="margin-top:12px">${addForm("form-request", "Add a request", "Need blankets or jackets? Post a request so volunteers nearby can bring them.", "Shelter name", "e.g. Sardarpura Night Shelter", "Add request")}</div>` : "";
   return pageHead("Shelter", "See what is coming to you, and change your need if plans change.")
-    + `<div class="wrap page">${notice("shelter")}<div id="live-requests" class="grid" data-live></div>${form}</div>`;
+    + `<div class="wrap page">${notice("shelter")}${filterBar()}<div id="live-requests" class="grid" data-live></div>${form}</div>`;
 }
 
 function donateHtml() {
+  const mineSection = myRole() === "donor"
+    ? `<h2>Your donations</h2><div id="live-mine" data-live style="margin-bottom:34px"></div>` : "";
   const form = myRole() === "donor"
     ? `<div style="margin-bottom:34px">${addForm("form-bundle", "List a bundle", "Have blankets or jackets to give? List a bundle so volunteers can pick it up.", "Collection point name", "e.g. Ratanada Library", "List bundle")}</div>` : "";
   return pageHead("Donate", "List a bundle of blankets or jackets at a collection point, and see what is waiting there.")
-    + `<div class="wrap page">${notice("donor")}${form}<h2>Waiting at collection points</h2><div id="live-points" data-live></div></div>`;
+    + `<div class="wrap page">${notice("donor")}${form}${mineSection}${filterBar()}<h2>Waiting at collection points</h2><div id="live-points" data-live></div></div>`;
 }
 
 function loginHtml() {
@@ -505,7 +552,11 @@ document.addEventListener("submit", (e) => {
 });
 
 /* ---------- clicks ---------- */
-document.addEventListener("change", (e) => { const k = e.target.dataset && e.target.dataset.key; if (k) sel[k] = e.target.value; });
+document.addEventListener("change", (e) => {
+  if (e.target.id === "area-filter") { areaFilter = e.target.value; paintLive(); return; }
+  const k = e.target.dataset && e.target.dataset.key;
+  if (k) sel[k] = e.target.value;
+});
 document.addEventListener("input", (e) => { const k = e.target.dataset && e.target.dataset.key; if (k) sel[k] = e.target.value; });
 
 document.addEventListener("click", (e) => {
