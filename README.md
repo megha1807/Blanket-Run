@@ -16,9 +16,9 @@ Blanket Run shows what each collection point has, what nearby shelters have aske
 
 | User | What they do |
 | --- | --- |
-| Donors | List a new bundle of blankets or jackets at a collection point |
+| Donors | List a new bundle of blankets or jackets at a collection point, and follow what happens to it |
 | Volunteers | See bundles, claim one for a nearby shelter, redirect it if plans change, mark it delivered |
-| Shelters | Post what they need, change the number, or say it is no longer needed |
+| Shelters | Post what they need, change the number, or say it is no longer needed (only for their own requests) |
 
 Anyone can view live numbers and collection points without logging in. Sign-up and login with email, password, and role enforce who can perform each action, with sessions kept per browser tab so two tabs can act as two different people.
 
@@ -36,13 +36,15 @@ Anyone can view live numbers and collection points without logging in. Sign-up a
 
 - **Live landing page.** Four live counters (items waiting, on the way, delivered, still needed), a how-it-works section and photos.
 - **Three account types.** Sign up and log in as a donor, volunteer or shelter. Passwords are stored as salted PBKDF2-SHA256 hashes, and a login returns an HMAC-SHA256 signed token. The server checks the account type on every action.
-- **Donors** list bundles of blankets or jackets with an area and a quantity.
-- **Volunteers** see every collection point and, for each bundle, only the nearby shelters (same area) that still need that item. They claim a bundle, redirect it, and mark it delivered. A claim is one atomic database write, so a second volunteer gets HTTP 409.
-- **Shelters** post a request, change the number, or mark it no longer needed, and see how much is covered and which pickups are on the way.
+- **Donors** list bundles of blankets or jackets with an area and a quantity, and see their own donation history: waiting, on the way, or delivered.
+- **Volunteers** see every collection point and, for each bundle, only the nearby shelters (same area) that still need that item. They claim a bundle, redirect it, and mark it delivered. A claim is one atomic database write, so a second volunteer gets HTTP 409. A banner tells them when one of their pickups needs review.
+- **Shelters** post a request, change the number, or mark it no longer needed, and see how much is covered and which pickups are on the way. A shelter can only change its own requests.
 - **Needs review.** When a shelter changes its need, pickups already claimed for it are flagged so the volunteer can redirect or deliver them.
+- **Area filter** on the volunteer, shelter and donor pages.
+- **Stale claim release.** `backend/release_expired.py` puts claims that were never delivered (3 hours by default) back on the available list. It is written as a Lambda handler for a scheduled run, but nothing schedules it in this local setup: run it by hand with `python release_expired.py`.
 - **Auto-refresh.** Lists refresh every four seconds, and a list is not redrawn while you are choosing from it.
 - **Per-tab sessions,** so two browser tabs can act as two different people.
-- **Server-side validation** of every form field, 63 automated tests, and a concurrent-claim test.
+- **Server-side validation** of every form field, 73 automated tests, and a concurrent-claim test.
 
 ## How the hard parts are solved
 
@@ -64,6 +66,8 @@ Anyone can view live numbers and collection points without logging in. Sign-up a
 3. **Stock cannot drift.** Stock is never stored as a counter. It is calculated on every request by adding up the bundles whose status is still `available`, so a successful claim removes a bundle from the total automatically. Coverage for each shelter counts `claimed` and `delivered` bundles, so the number does not drop when a pickup is completed.
 
 4. **Nearby shelters.** Every bundle and request has an `area`. For each available bundle, the backend suggests only the shelters in the same area that still need that item, and the page offers just those in the Claim dropdown.
+
+5. **A claim that is never delivered.** Each claim records when it was made (`claimedAt`). `release_expired.py` finds claims older than the limit that are still only claimed, and puts them back on the available list with a conditional update, so it never touches a bundle that was delivered or re-claimed in the meantime.
 
 ## Architecture
 
@@ -101,15 +105,15 @@ All responses are JSON. Errors look like `{"ok": false, "error": "already_claime
 | `POST /claim` | `volunteer` | `bundleId`, `requestId` | `200`, `404` unknown bundle or request, `409` already claimed |
 | `POST /redirect` | `volunteer` | `bundleId`, `requestId` | `200`, `403` not your bundle, `404`, `409` not claimed |
 | `POST /delivered` | `volunteer` | `bundleId` | `200`, `403` not your bundle, `404`, `409` not claimed |
-| `POST /request/update` | `shelter` | `requestId`, `quantityNeeded` | `200` with the number of pickups flagged, `404` |
-| `POST /bundle/add` | `donor` | `collectionPoint`, `area`, `itemType`, `quantity` | `200` with the new `bundleId`, `400` invalid input |
-| `POST /request/add` | `shelter` | `shelterName`, `area`, `itemType`, `quantity` | `200` with the new `requestId`, `400` invalid input |
+| `POST /request/update` | `shelter` | `requestId`, `quantityNeeded` | `200` with the number of pickups flagged, `403` `not_your_request` (another shelter's request), `404` |
+| `POST /bundle/add` | `donor` | `collectionPoint`, `area`, `itemType`, `quantity` | `200` with the new `bundleId` (records the donor), `400` invalid input |
+| `POST /request/add` | `shelter` | `shelterName`, `area`, `itemType`, `quantity` | `200` with the new `requestId` (records the owner), `400` invalid input |
 
 Item types, areas, and quantities are checked on the server: items must be `blankets` or `jackets`, areas must be one of the listed areas, quantity must be a whole number from `1` to `1000`, and names must be `1` to `60` characters (`1` to `50` for user names, `8` to `100` for passwords).
 
 ## Tests
 
-There are **63 automated tests** (`pytest`, with `moto` standing in for DynamoDB). They cover account signup/login, salted password hashing, signed token validation and expiry, role-based route authorization, the claim condition, owner-only redirect and delivery, needs-review flagging, the stock and coverage maths, validation of every form field, and the API routes and status codes. Key protections were verified by deliberately breaking conditions/checks and confirming tests fail.
+There are **73 automated tests** (`pytest`, with `moto` standing in for DynamoDB). They cover account signup/login, salted password hashing, signed token validation and expiry, role-based route authorization, the claim condition, owner-only redirect and delivery, needs-review flagging, ownership, donor history and stale-claim release, the stock and coverage maths, validation of every form field, and the API routes and status codes. Key protections were verified by deliberately breaking conditions/checks and confirming tests fail.
 
 ```powershell
 cd backend
@@ -176,10 +180,11 @@ Blanket-Run/
     bundles.py           business logic (claim, redirect, deliver, overview, add)
     seed.py              demo data and demo accounts, with a --reset option
     create_tables.py     creates Bundles, Requests, and Users tables on DynamoDB Local
+    release_expired.py   releases claims that were never delivered
     race_test.py         two simultaneous authenticated claims against the running API
     requirements.txt     Python dependencies (boto3, moto, pytest)
     conftest.py          shared moto DynamoDB fixtures for pytest
-    test_*.py            automated tests (63 total)
+    test_*.py            automated tests (73 total)
   frontend/
     index.html           page structure and navigation
     styles.css           layout, colours and responsive styles
@@ -189,9 +194,16 @@ Blanket-Run/
     screenshots/         images used in this README
 ```
 
+## Next steps
+
+- Filter collection points by city, and match by distance as well as area.
+- Add urgency and a required-by date to shelter requests.
+- Run the stale-claim release on a schedule (an EventBridge rule in a real deployment).
+- Show pickups on a map, and send notifications when a need changes.
+- Deploy to AWS with Cognito for login.
+
 ## Known limitations
 
-- Any shelter account can edit any shelter's request, since requests aren't tied to their owner yet.
 - There is no email verification or password reset, and the demo password is in the repo.
 - The token secret defaults to a placeholder, so set `AUTH_SECRET` to a long random value in any real deployment.
 - Runs locally only; it is not deployed to AWS.
