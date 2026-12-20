@@ -32,6 +32,18 @@ Anyone can view live numbers and collection points without logging in. Sign-up a
 | --- | --- |
 | ![Shelter view](docs/screenshots/shelter.png) | ![A pickup flagged for review](docs/screenshots/needs-review.png) |
 
+## Features
+
+- **Live landing page.** Four live counters (items waiting, on the way, delivered, still needed), a how-it-works section and photos.
+- **Three account types.** Sign up and log in as a donor, volunteer or shelter. Passwords are stored as salted PBKDF2-SHA256 hashes, and a login returns an HMAC-SHA256 signed token. The server checks the account type on every action.
+- **Donors** list bundles of blankets or jackets with an area and a quantity.
+- **Volunteers** see every collection point and, for each bundle, only the nearby shelters (same area) that still need that item. They claim a bundle, redirect it, and mark it delivered. A claim is one atomic database write, so a second volunteer gets HTTP 409.
+- **Shelters** post a request, change the number, or mark it no longer needed, and see how much is covered and which pickups are on the way.
+- **Needs review.** When a shelter changes its need, pickups already claimed for it are flagged so the volunteer can redirect or deliver them.
+- **Auto-refresh.** Lists refresh every four seconds, and a list is not redrawn while you are choosing from it.
+- **Per-tab sessions,** so two browser tabs can act as two different people.
+- **Server-side validation** of every form field, 63 automated tests, and a concurrent-claim test.
+
 ## How the hard parts are solved
 
 1. **Two volunteers claim the same bundle.** A normal "read the status, then write it" approach lets both win. Instead, claiming is one DynamoDB `update_item` with a condition, so the check and the write happen as a single atomic step:
