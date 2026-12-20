@@ -1,10 +1,6 @@
-<p align="center">
-  <img src="docs/banner.svg" alt="A sweater, a muffler, a blanket and a jacket" width="480">
-</p>
+# Blanket Run
 
-<h1 align="center">Blanket Run</h1>
-
-<p align="center">Turn a pile of donated blankets and jackets into useful deliveries.</p>
+Turn a pile of donated blankets and jackets into useful deliveries.
 
 Built solo by Megha ([@megha1807](https://github.com/megha1807)) for the WeMakeDevs x AWS Winter Hacks (17 to 20 December 2026).
 
@@ -178,7 +174,6 @@ Blanket-Run/
     app.js               auth sessions, API calls, views, icons and user actions
     images/              AI-generated winter relief photos
   docs/
-    banner.svg           README header banner
     screenshots/         images used in this README
 ```
 
